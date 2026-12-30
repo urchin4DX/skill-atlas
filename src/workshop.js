@@ -24,7 +24,7 @@ export function lesson(build) {
             add(
               new T.Mesh(
                 geo,
-                col?.isMaterial
+                col?.isMaterial || Array.isArray(col)
                   ? col
                   : new T.MeshStandardMaterial({
                       color: col,
@@ -76,6 +76,7 @@ export function lesson(build) {
           hit = null
           run = build({
             i,
+            ...ctx,
             layer,
             v,
             C,

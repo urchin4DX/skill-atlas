@@ -2,7 +2,11 @@ const { writeFileSync } = require('node:fs')
 const assert = require('node:assert/strict')
 module.exports = async function (p, errors, base) {
   const ids = Object.values(require('../dist/data/atlas.json'))
-    .filter((x) => x.wave === process.env.WAVE)
+    .filter(
+      (x) =>
+        x.wave === process.env.WAVE &&
+        (!process.env.SUBSET || process.env.SUBSET.split(',').includes(x.id)),
+    )
     .map((x) => x.id)
   assert(ids.length > 0)
   await p.addInitScript(() => {
@@ -23,10 +27,11 @@ module.exports = async function (p, errors, base) {
   await p.waitForSelector('canvas')
   await p.addStyleTag({
     content:
-      '#space{width:260px!important;height:212px!important;} .rail{scroll-behavior:auto!important}',
+      '#space{width:260px!important;height:212px!important;} aside,#shelf,header{display:none!important} .rail{scroll-behavior:auto!important}',
   })
   const start = Date.now()
   for (const id of ids) {
+    if (process.env.RESUME && id < process.env.RESUME) continue
     const result = await p.evaluate(async (id) => {
       const el = (q) => document.querySelector(q)
       const click = (k) => el('[data-a="' + k + '"]').click()
@@ -106,6 +111,25 @@ module.exports = async function (p, errors, base) {
   await click('work:0')
   await p.waitForFunction(() => document.querySelector('[data-key=a]')?.value === '23')
   assert.equal(await p.locator('.meta b').innerText(), ids.at(-1))
+  for (const w of new Set(
+    Object.values(require('../dist/data/atlas.json'))
+      .map((v) => v.wave)
+      .filter((w) => w && w < process.env.WAVE),
+  )) {
+    const prev = Object.values(require('../dist/data/atlas.json')).find((v) => v.wave === w).id
+    await click('go:' + prev)
+    await p.waitForFunction(
+      (id) =>
+        document.querySelector('.meta b').textContent === id &&
+        !document.querySelector('#status').textContent,
+      prev,
+    )
+    await click('dice')
+    await p.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    )
+    console.log('regression', prev)
+  }
   await click('go:V059')
   await p.waitForSelector('[data-key=rings]', { state: 'attached' })
   await p.waitForFunction(() => !document.querySelector('#status').textContent)

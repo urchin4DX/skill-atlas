@@ -57,10 +57,12 @@ export function dispose(root) {
   const assets = new Set()
   root.traverse((o) => {
     if (o.isInstancedMesh) o.dispose()
+    o.userData.cleanup?.()
+    o.shadow?.dispose()
     if (o.geometry) assets.add(o.geometry)
     for (const m of [o.material].flat().filter(Boolean)) {
       assets.add(m)
-      if (m.map) assets.add(m.map)
+      for (const x of Object.values(m)) if (x?.isTexture) assets.add(x)
     }
   })
   assets.forEach((o) => o.dispose())
@@ -208,6 +210,9 @@ export function viewer(host, report, failure) {
     lesson = null
     extra = null
     scene.environment = null
+    renderer.shadowMap.enabled = false
+    scene.environmentRotation.set(0, 0, 0)
+    sun.visible = fill.visible = rim.visible = true
     env?.dispose()
     env = null
     renderer.renderLists.dispose()
@@ -242,7 +247,12 @@ export function viewer(host, report, failure) {
     if (seq !== version) return
     group = new T.Group()
     scene.add(group)
-    if (s.values.metal !== undefined) scene.environment = env = studio()
+    if (
+      s.values.metal !== undefined ||
+      (mode(s.id) === 'W2' &&
+        [106, 107, 108, 109, 110, 150, 151, 152, 176, 177, 178].includes(+s.id.slice(1)))
+    )
+      scene.environment = env = studio()
     lesson = module.default(group, Number(s.id.slice(1)))
     if (overlay) extra = overlay.default(group, true)
     wake()
@@ -270,6 +280,11 @@ export function viewer(host, report, failure) {
       low,
       camera,
       light: sun.position,
+      scene,
+      renderer,
+      sun,
+      fill,
+      rim,
       playing,
     }
     try {

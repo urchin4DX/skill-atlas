@@ -291,6 +291,21 @@ export function register(items) {
       i = Number(id.slice(1))
     const labels =
       {
+        103: '混色・市松の濃さ',
+        104: '光の角度',
+        105: '光沢指数',
+        106: '金属度',
+        109: '艶の強さ・粗さ',
+        118: '粒の明度・密度',
+        119: '重ねる色の混合・不透明度',
+        132: '数字・更新間隔',
+        143: '混色・分割数',
+        146: '発光色の混合・強度',
+        165: '指数・縁色の混合',
+        166: '強度・色の混合',
+        167: '上下色の混合・軸',
+        151: '吸収距離・色の混合',
+        199: '端色の混合・混合率',
         3: '始角・掃引角・極からの角度',
         4: '横分割・縦分割',
         7: '辺数・上面径',
@@ -339,7 +354,8 @@ export function register(items) {
         item.android,
     }
     if (i === 25 || i === 26) d.inspect[0].label = '個別の描画に切替（性能情報で比較）'
-    if ([421, 422, 423].includes(i)) d.time = true
+    if (i === 178) d.fields[1].label = '右の球の粗さ'
+    if ([421, 422, 423, 128, 132, 133, 163].includes(i)) d.time = true
     if ([417, 418, 425].includes(i)) d.input = '画面上で対象を選ぶ・動かす'
     d.all = [...d.fields, ...d.env, ...d.inspect]
     d.defaults = Object.fromEntries(d.all.map((p) => [p.key, p.val]))
