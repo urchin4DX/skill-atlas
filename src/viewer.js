@@ -335,6 +335,22 @@ export function viewer(host, report, failure) {
       suspended = on
       rest()
     },
+    thumbnail() {
+      if (!lesson || lost || !canvas.width || !canvas.height) return
+      const c = document.createElement('canvas')
+      c.width = 144
+      c.height = 112
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = active(state).bg
+      ctx.fillRect(0, 0, c.width, c.height)
+      renderer.render(scene, camera)
+      const factor = Math.min(c.width / canvas.width, c.height / canvas.height)
+      const w = canvas.width * factor,
+        h = canvas.height * factor
+      ctx.drawImage(canvas, (c.width - w) / 2, (c.height - h) / 2, w, h)
+      const url = c.toDataURL('image/webp', 0.73)
+      if (url.startsWith('data:image/webp;')) return url
+    },
     camera: () => camera.position.toArray(),
     zoom(f) {
       camera.position.multiplyScalar(f)

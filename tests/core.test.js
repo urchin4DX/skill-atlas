@@ -74,3 +74,89 @@ test('4D edge intersections and degenerate cuts', () => {
     }
   }
 })
+
+import { skills, groups } from '../src/skills.js'
+import { validateNote, mergeNotes, writeNote } from '../src/notebook.js'
+test('82 skill readings, unique categories, complete links and static assets', () => {
+  const list = Object.values(items),
+    visuals = list.filter((v) => v.grade)
+  assert.equal(list.length, 550)
+  assert.equal(visuals.length, 468)
+  assert.equal(new Set(visuals.map((x) => x.group)).size, 18)
+  assert.equal(visuals.flatMap((x) => x.related).length, 537)
+  assert.deepEqual(
+    Object.keys(skills).sort(),
+    list
+      .filter((x) => !x.grade)
+      .map((x) => x.id)
+      .sort(),
+  )
+  for (const [id, v] of Object.entries(skills)) {
+    assert(
+      v.icon && groups[v.group] && v.ability && v.examples.includes('、') && v.use && items[id].path,
+    )
+    assert.deepEqual(
+      items[id].related.slice().sort(),
+      visuals
+        .filter((x) => x.related.includes(id))
+        .map((x) => x.id)
+        .sort(),
+    )
+  }
+  for (const v of visuals) assert(readFileSync('public/thumbs/' + v.id + '.webp').length > 0)
+  const manifest = JSON.parse(readFileSync('public/manifest.webmanifest'))
+  assert.equal(manifest.display, 'standalone')
+  for (const icon of manifest.icons) {
+    const f = readFileSync('public/' + icon.src)
+    assert.equal(f.readUInt32BE(16) + 'x' + f.readUInt32BE(20), icon.sizes)
+  }
+})
+test('legacy notes, strict validation, merging and atomic writes', () => {
+  const old = {
+    stars: Object.keys(defs),
+    works: Object.keys(defs).map((id) => {
+      const data = initial(id)
+      delete data.pattern
+      return { name: id, data }
+    }),
+  }
+  const valid = validateNote(old)
+  assert(valid.works.every((w) => w.data.pattern))
+  assert.deepEqual(mergeNotes(valid, validateNote(old)), valid)
+  const custom = structuredClone(valid.works[0])
+  custom.data.pattern = false
+  assert.equal(mergeNotes(valid, { stars: [], works: [custom, custom] }).works.length, 469)
+  for (const data of [
+    { pattern: 1 },
+    { auto: [] },
+    { id: 'V999' },
+    { id: ['V059'] },
+    { version: 99 },
+    { values: { ...custom.data.values, unexpected: true } },
+  ]) {
+    assert.throws(() =>
+      validateNote({ stars: [], works: [{ ...custom, data: { ...custom.data, ...data } }] }),
+    )
+  }
+  for (const invalid of [
+    { stars: ['S01'] },
+    { format: 'foreign' },
+    { version: 2 },
+    { works: [{ ...custom, thumb: 'https://invalid/' }] },
+  ])
+    assert.throws(() => validateNote({ ...valid, ...invalid }))
+  const original = JSON.stringify(old)
+  globalThis.localStorage = {
+    getItem: () => original,
+    setItem: () => {
+      throw Error('quota')
+    },
+  }
+  try {
+    assert.throws(() => writeNote(valid, 'stale'), /更新/)
+    assert.throws(() => writeNote(valid, original), /容量/)
+    assert.equal(localStorage.getItem(), original)
+  } finally {
+    delete globalThis.localStorage
+  }
+})

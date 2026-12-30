@@ -1,7 +1,8 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const { mkdirSync } = require('node:fs')
-const base = 'http://127.0.0.1:5188'
+const port = process.env.WAVE ? 5188 : 5189
+const base = 'http://127.0.0.1:' + port
 const errors = []
 async function run(p) {
   p.setDefaultTimeout(16000)
@@ -13,11 +14,19 @@ async function run(p) {
   })
   if (process.env.WAVE) return require('./wave.cjs')(p, errors, base)
   await p.goto(base)
-  const click = (k) =>
-    p
+  const click = async (k) => {
+    await p
       .locator('[data-a="' + k + '"]')
       .first()
       .evaluate((e) => e.click())
+    if (['new', 'overwrite', 'parse', 'work:0', 'close'].includes(k))
+      await p.waitForSelector('dialog', { state: 'hidden' })
+  }
+  const perf = async () => {
+    await click('settings')
+    await p.locator('#perf').click()
+    await click('close')
+  }
   const input = (selector, value) =>
     p.locator(selector).evaluate((el, v) => {
       el.value = v
@@ -63,17 +72,7 @@ async function run(p) {
     assert.equal(await value('rings'), '36')
     await click('reset')
     await change('rings', 18)
-    await click('undo')
-    assert.equal(await value('rings'), '36')
-    await click('redo')
-    assert.equal(await value('rings'), '18')
-    await click('compare')
     await change('rings', 15)
-    await click('switch:0')
-    assert.equal(await value('rings'), '18')
-    await click('switch:1')
-    assert.equal(await value('rings'), '15')
-    await click('stopAB')
     await change('coat', '薄膜干渉')
     await toggle('sparks')
     await draw()
@@ -109,7 +108,7 @@ async function run(p) {
     await draw()
     await click('library')
     await p.waitForSelector('dialog .work')
-    assert.equal(await p.locator('dialog .relation').count(), 1)
+    assert.equal(await p.locator('dialog .favorite').count(), 1)
     await click('work:0')
     await draw()
     assert.equal(await value('rings'), '15')
@@ -121,8 +120,10 @@ async function run(p) {
     await click('duplicate:0')
     await click('delete:0')
     await click('remove:0')
+    await p.waitForSelector('dialog .work')
     assert.equal(await p.locator('.work').count(), 1)
     await click('import')
+    await p.locator('dialog summary').click()
     await p.locator('textarea').fill(json)
     await click('parse')
     await draw()
@@ -130,17 +131,16 @@ async function run(p) {
     assert.deepEqual(restored.values, state.values)
     assert.deepEqual(restored.auto, state.auto)
     await click('atlas')
-    await p.waitForSelector('.result')
-    assert.equal(await p.locator('.result').count(), 550)
-    await input('#query', '多重鏡空間')
-    await p.locator('dialog [data-a="go:V428"]').click()
+    await p.click('[data-a="category:K17"]')
+    await p.click('[data-a="detail:V428"]')
+    await p.click('dialog [data-a="go:V428"]')
+    await p.waitForSelector('dialog', { state: 'hidden' })
     await draw()
     assert.equal(await p.locator('.meta b').innerText(), 'V428')
-    console.log(
-      'collection, lock, undo/redo, A/B, automation, composition, 3 exports, restore, search OK',
-    )
+    console.log('note, lock, automation, composition, 3 exports, restore and category OK')
   }
-  await click('perf')
+  await click('shelf')
+  await perf()
   for (const id of [
     'V001',
     'V058',
@@ -164,13 +164,13 @@ async function run(p) {
       const x = box.x + box.width / 2,
         y = box.y + box.height / 2
       if (id === 'V385') {
-        await click('perf')
+        await perf()
         await p.mouse.move(x, y)
         await p.mouse.down()
         await p.mouse.move(x + 17, y + 22)
         await p.waitForFunction(() => document.querySelector('#readout').textContent.includes('把持'))
         await p.mouse.up()
-        await click('perf')
+        await perf()
       } else await p.touchscreen.tap(x, y)
       await click('interact')
     }
@@ -179,23 +179,23 @@ async function run(p) {
       console.log(id, await read())
       await click('play')
     } else console.log(id, await read())
-    await click('tab:構造')
-    const first = p.locator('.scroll [type=checkbox]').first()
+    const first = p.locator('.scroll section:nth-child(2) [type=checkbox]').first()
     await first.evaluate((el) => el.click())
     await draw()
-    await click('tab:解説')
     assert((await p.locator('aside article').innerText()).includes(id))
-    await click('tab:調整')
     await click('reset')
   }
   await click('settings')
-  await input('#quality', '軽量')
+  await click('quality:軽量')
+  await click('close')
   await draw()
   await click('settings')
-  await input('#quality', '静止見本')
+  await click('quality:静止見本')
+  await click('close')
   assert((await p.locator('#readout').innerText()).includes('静止'))
   await click('settings')
-  await input('#quality', '標準')
+  await click('quality:標準')
+  await click('close')
   await draw()
   assert.deepEqual(errors, [])
   console.log('12 lessons, structure, explanations, input, quality OK')
@@ -203,7 +203,10 @@ async function run(p) {
 ;(async () => {
   mkdirSync('.test', { recursive: true })
   const { preview } = await import('vite')
-  const server = await preview({ preview: { host: '127.0.0.1', port: 5188, strictPort: true } })
+  const server = await preview({
+    build: { outDir: process.env.TEST_DIST || 'dist' },
+    preview: { host: '127.0.0.1', port, strictPort: true },
+  })
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],

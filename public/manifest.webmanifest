@@ -1,0 +1,16 @@
+{
+  "name": "スキル図鑑",
+  "short_name": "スキル図鑑",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#101217",
+  "background_color": "#101217",
+  "icons": [
+    { "src": "./atom-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./atom-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./atom-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

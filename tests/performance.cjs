@@ -14,10 +14,13 @@ async function measure(page) {
       .locator('[data-a="' + k + '"]')
       .first()
       .evaluate((el) => el.click())
-  await action('perf')
+  await action('shelf')
   for (const quality of ['標準', '軽量']) {
     await action('settings')
-    await page.selectOption('#quality', { label: quality })
+    await page.check('#perf')
+    await action('quality:' + quality)
+    await action('close')
+    await page.waitForSelector('dialog', { state: 'hidden' })
     for (const id of process.env.STAGE5
       ? ['V278', 'V297', 'V362', 'V368']
       : process.env.CLOUD_ONLY
@@ -75,7 +78,10 @@ async function measure(page) {
 ;(async () => {
   require('node:fs').mkdirSync('.test', { recursive: true })
   const { preview } = await import('vite')
-  const server = await preview({ preview: { host: '127.0.0.1', port: 5190, strictPort: true } })
+  const server = await preview({
+    build: { outDir: process.env.TEST_DIST || 'dist' },
+    preview: { host: '127.0.0.1', port: 5190, strictPort: true },
+  })
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],

@@ -4,6 +4,7 @@ export function initial(id) {
   const d = defs[id]
   return {
     version: 1,
+    pattern: true,
     id,
     values: { ...d.defaults },
     auto: {},
@@ -18,12 +19,29 @@ export function initial(id) {
 const range = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
 export function restore(data) {
   const id = data?.id
-  if (data?.version !== 1 || !Object.hasOwn(defs, id)) throw Error('設定形式または表現IDが異なります')
+  if (data?.version !== 1 || typeof id !== 'string' || !Object.hasOwn(defs, id))
+    throw Error('設定形式または表現IDが異なります')
   const fail = () => {
     throw Error('設定値または範囲が不正です')
   }
   const s = initial(id),
     d = defs[id]
+  if (data.pattern !== undefined) {
+    if (typeof data.pattern !== 'boolean') fail()
+    s.pattern = data.pattern
+  }
+  if (
+    !data.values ||
+    typeof data.values !== 'object' ||
+    Array.isArray(data.values) ||
+    Object.keys(data.values).some((k) => !Object.hasOwn(d.defaults, k))
+  )
+    fail()
+  if (
+    data.auto !== undefined &&
+    (!data.auto || typeof data.auto !== 'object' || Array.isArray(data.auto))
+  )
+    fail()
   for (const k of ['orbit', 'input', 'playing']) {
     if (typeof data[k] !== 'boolean') fail()
     s[k] = data[k]
@@ -60,7 +78,7 @@ export function restore(data) {
   for (const [k, a] of Object.entries(data.auto ?? {})) {
     if (
       !d.all.some((p) => p.key === k && p.animate) ||
-      !modes.includes(a.mode) ||
+      !modes.includes(a?.mode) ||
       !range(a.rate, 0.05, 2) ||
       !range(a.amp, 0, 1) ||
       !range(a.phase, 0, 360)
@@ -172,9 +190,12 @@ export function describe(s, items) {
         defs[s.id].wave +
         '.md を参照。縮小模型や近似を含みます。'
       : '先行教材の第4工程版はAndroid実機確認済み。') +
-    '第5工程版のAndroid実機は未検証。元資料の再現区分と本教材の実装範囲は別です。\n現在の設定（形式 ' +
+    '第6工程版のAndroid実機は未検証。元資料の再現区分と本教材の実装範囲は別です。\n現在の設定（形式 ' +
     s.version +
     '）\n' +
+    '背景模様 ' +
+    (s.pattern ? 'オン' : 'オフ') +
+    '\n' +
     defs[s.id].all
       .filter((p) => enabled(p, s.values))
       .map((p) => p.label + ' (' + p.key + ') ' + s.values[p.key] + (p.unit || ''))

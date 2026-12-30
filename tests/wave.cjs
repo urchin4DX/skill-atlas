@@ -4,7 +4,7 @@ module.exports = async function (p, errors, base) {
   const ids = Object.values(require('../dist/data/atlas.json'))
     .filter(
       (x) =>
-        x.wave === process.env.WAVE &&
+        (process.env.WAVE === 'all' ? !!x.wave : x.wave === process.env.WAVE) &&
         (!process.env.SUBSET || process.env.SUBSET.split(',').includes(x.id)),
     )
     .map((x) => x.id)
@@ -25,6 +25,7 @@ module.exports = async function (p, errors, base) {
     )
   await p.goto(base + '/#V001')
   await p.waitForSelector('canvas')
+  await p.click('[data-a=shelf]')
   await p.addStyleTag({
     content:
       '#space{width:260px!important;height:212px!important;} aside,#shelf,header{display:none!important} .rail{scroll-behavior:auto!important}',
@@ -77,15 +78,17 @@ module.exports = async function (p, errors, base) {
         await wait()
         const value = el('textarea').value
         click('close')
+        for (let i = 0; i < 30 && el('dialog').open; i++) await wait()
+        if (el('dialog').open) throw Error('close')
         return value
       }
       const data = JSON.parse(await output('json'))
       if (data.id !== id || data.values.a !== 23 || !data.conditions.includes('game-production-skills'))
         throw Error(id + ' export')
-      click('tab:構造')
+
       el('[data-key=guide]').click()
       await wait()
-      click('tab:解説')
+
       if (!el('aside article').innerText.includes(id)) throw Error(id + ' info')
       if (el('#status').textContent) throw Error(id + ' failed')
       return { img, info, diff }
@@ -116,12 +119,15 @@ module.exports = async function (p, errors, base) {
     await click('copyout:' + k)
     assert((await p.locator('textarea').inputValue()).includes(ids.at(-1)))
     await click('close')
+    await p.waitForSelector('dialog', { state: 'hidden' })
   }
   await click('save')
   await p.locator('#name').fill('試験')
   await click('new')
+  await p.waitForSelector('dialog', { state: 'hidden' })
   await p.reload()
   await p.waitForSelector('canvas')
+  await click('shelf')
   await click('library')
   await click('work:0')
   await p.waitForFunction(() => document.querySelector('[data-key=a]')?.value === '23')
