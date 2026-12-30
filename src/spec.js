@@ -362,6 +362,13 @@ export function register(items) {
       d.note = 'Three.js上で生成した工程模型です。Blenderの実行やファイルの変換は行いません。' + d.note
     if (i === 278) d.input = 'タップで草を倒す'
     if ([147, 211, 212, 276, 277, 278].includes(i)) d.time = true
+    if (item.wave === 'W6') {
+      d.time = i <= 416 || [440, 441, 445, 449, 458, 459, 460, 461, 463, 465].includes(i)
+      if (i >= 435) {
+        d.inspect[0].label = '左半分に処理前を表示'
+        d.note = '処理の比較用に小さな描画領域を使います。性能表示は最終表示の描画分です。' + d.note
+      }
+    }
     if (i === 178) d.fields[1].label = '右の球の粗さ'
     if (
       [421, 422, 423, 128, 132, 133, 163, 66, 379, 381, 382, 383, 384, 56, 206, 426, 427, 430].includes(

@@ -59,6 +59,11 @@ module.exports = async function (p, errors, base) {
         g.drawImage(el('#space canvas'), 0, 0, 260, 212)
         return c.toDataURL('image/webp', 0.89)
       }
+      if (['V401', 'V441', 'V400', 'V416'].includes(id)) {
+        el('#time').value = 2.35
+        el('#time').dispatchEvent(new Event('input', { bubbles: true }))
+        await wait()
+      }
       const img = snapshot(),
         info = el('#readout').textContent
       const f = el('[data-key=a]')
