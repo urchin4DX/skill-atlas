@@ -10,23 +10,35 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <header></header>
-    <main>
-      <section id="exhibit">
-        <div id="stage">
-          <div id="space"></div>
-          <div id="caption"></div>
-          <div id="stageTools"></div>
-          <div id="readout"></div>
-          <div id="toolbar"></div>
-          <div id="clock"></div>
-          <div id="status" role="status"></div>
-        </div>
-      </section>
-      <aside></aside>
-    </main>
-    <div id="shelf" hidden></div>
-    <dialog></dialog>
+    <div id="workspace">
+      <main>
+        <section id="exhibit">
+          <div id="stage">
+            <div id="space"></div>
+            <div id="caption"></div>
+            <div id="stageTools"></div>
+            <div id="readout"></div>
+            <div id="toolbar"></div>
+            <div id="clock"></div>
+            <div id="status" role="status"></div>
+          </div>
+        </section>
+        <aside></aside>
+      </main>
+      <div id="tray">
+        <button
+          type="button"
+          data-a="shelf"
+          aria-label="モチーフ一覧"
+          title="モチーフ一覧"
+          aria-expanded="false"
+          aria-controls="shelf"
+        ></button>
+        <div id="shelf" hidden></div>
+      </div>
+      <dialog></dialog>
+    </div>
+    <nav aria-label="メインメニュー"></nav>
     <div id="toast" role="status"></div>
     <script type="module" src="./src/app.js"></script>
   </body>

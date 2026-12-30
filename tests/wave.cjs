@@ -28,7 +28,7 @@ module.exports = async function (p, errors, base) {
   await p.click('[data-a=shelf]')
   await p.addStyleTag({
     content:
-      '#space{width:260px!important;height:212px!important;} aside,#shelf,header{display:none!important} .rail{scroll-behavior:auto!important}',
+      '#space{width:260px!important;height:212px!important;} aside,#shelf,nav{display:none!important} .rail{scroll-behavior:auto!important}',
   })
   const start = Date.now()
   for (const id of ids) {
@@ -94,7 +94,7 @@ module.exports = async function (p, errors, base) {
       return { img, info, diff }
     }, id)
     if (['V417', 'V418', 'V425', 'V278', 'V290', 'V331', 'V386', 'V387', 'V389'].includes(id)) {
-      const button = p.locator('#toolbar [data-a=interact]')
+      const button = p.locator('aside [data-a=interact]')
       await button.evaluate((el) => el.click())
       const pos = await p.locator('#space canvas').boundingBox()
       await p.touchscreen.tap(pos.x + pos.width / 2, pos.y + pos.height * 0.68)

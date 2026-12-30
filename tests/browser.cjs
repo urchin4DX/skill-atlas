@@ -1,11 +1,12 @@
+const { mount, origin } = require('./build-fixture.cjs')
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const { mkdirSync } = require('node:fs')
-const port = process.env.WAVE ? 5188 : 5189
-const base = 'http://127.0.0.1:' + port
+const base = origin
 const errors = []
 async function run(p) {
-  p.setDefaultTimeout(16000)
+  await mount(p)
+  p.setDefaultTimeout(30000)
   const loaded = []
   p.on('request', (r) => loaded.push(r.url()))
   p.on('pageerror', (e) => errors.push(e.message))
@@ -132,8 +133,7 @@ async function run(p) {
     assert.deepEqual(restored.auto, state.auto)
     await click('atlas')
     await p.click('[data-a="category:K17"]')
-    await p.click('[data-a="detail:V428"]')
-    await p.click('dialog [data-a="go:V428"]')
+    await p.click('[data-a="lesson:V428"]')
     await p.waitForSelector('dialog', { state: 'hidden' })
     await draw()
     assert.equal(await p.locator('.meta b').innerText(), 'V428')
@@ -202,11 +202,6 @@ async function run(p) {
 }
 ;(async () => {
   mkdirSync('.test', { recursive: true })
-  const { preview } = await import('vite')
-  const server = await preview({
-    build: { outDir: process.env.TEST_DIST || 'dist' },
-    preview: { host: '127.0.0.1', port, strictPort: true },
-  })
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
@@ -222,7 +217,6 @@ async function run(p) {
   } finally {
     console.log('browser errors', errors)
     await browser.close()
-    server.httpServer.close()
   }
 })().catch((e) => {
   console.error(e)

@@ -3,6 +3,7 @@
 日本語で原理を読み、立体と光を動かして自分の作品に持ち帰るための図鑑です。全550件の登録情報と468件の操作教材を収録しています。
 
 - [正式版を開く](https://skill-atlas-urchin4dx.pleasantcurl64.chatgpt.site)
+- [第6工程 第2段階の操作・表示領域と試験](docs/stage6/phase2.md)
 - [第6工程 第1段階の操作・データ互換性と試験](docs/stage6/README.md)
 - [第5工程の全教材・試験記録と改善候補](docs/stage5/README.md)
 - [第3工程の実装・試験報告](docs/stage3/README.md)
@@ -21,10 +22,13 @@ Node.js 24、npm、Python 3で確認。依存の復元には npm ci、開発用�
 |npm run preview|直前のビルド結果をローカルで確認|
 |npm run browser|ビルド後、Chromiumで編集・保存・読込・実演を検査|
 |node tests/mobile.cjs|図鑑・スキル・戻る操作とノートのファイル往復を検査|
+|node tests/layout.cjs|7サイズでの表示領域とボタン配置を検査。BASELINE に比較元の配布ディレクトリを指定可能|
+|node tests/touch.cjs|タッチ操作とスクロールを検査|
+|node tests/controls.cjs|静止見本モードで全教材の操作項目を検査|
 |WAVE=all npm run browser|先行12件を除く456件の描画・操作を検査|
 |npm run performance|ビルド後、標準・軽量を計測し、WebGLの消失と復旧通知を試験|
 
-ブラウザ検査はこの環境の /usr/bin/chromium を使用します。別の場所なら環境変数 CHROME を指定します。テスト用のサーバーはループバックに限定し、終了時に閉じます。結果画像は .test/ に保存します。
+ブラウザ検査はこの環境の /usr/bin/chromium を使用します。別の場所なら環境変数 CHROME を指定します。UI試験ではビルド済みファイルを直接テスト用ブラウザに読み込みます。性能試験はループバックに限定します。結果画像は .test/ に保存します。
 
 ## データの扱い
 

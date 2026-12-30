@@ -115,15 +115,29 @@ function push(layer) {
   if (current()?.render) current().scroll = dialog.scrollTop
   history.pushState(marker(depth() + 1), '')
   layers.push(layer)
+  // The same open tray follows the new lesson. Back must close it before the source list.
+  if (layer.type === 'lesson' && has('shelf')) {
+    const index = layers.findIndex((entry) => entry.type === 'shelf')
+    layers.push(...layers.splice(index, 1))
+  }
   display()
 }
 function closeMenus() {
-  const count = layers.filter((x) => x.render).length
+  const count = depth() - 1 - layers.findLastIndex((x) => !x.render)
   if (count) history.go(-count)
 }
 function display() {
   const page = current()
   const fullscreen = has('fullscreen')
+  const menu = page?.menu || 'lab'
+  for (const button of document.querySelectorAll('nav button')) {
+    const active = button.dataset.a === menu
+    button.classList.toggle('active', active)
+    if (active) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  }
+  $('main').inert = !!page?.menu
+  $('#tray').hidden = !!page?.render || fullscreen
   document.body.classList.toggle('full', fullscreen)
   if (!fullscreen && document.fullscreenElement) document.exitFullscreen().catch(() => {})
   const rail = $('#shelf')
@@ -144,17 +158,37 @@ function display() {
     viewer?.suspend(false)
   }
 }
-function modal(title, body, large = false) {
+function modal(title, body) {
   const parent = layers.at(-2)
-  dialog.className = large ? 'large' : ''
+  const inMenu = !!current()?.menu
+  if (dialog.open && dialog.classList.contains('menuPage') !== inMenu) dialog.close()
+  dialog.className = inMenu ? 'menuPage' : ''
   dialog.innerHTML = `<div class="modalhead">${parent?.render ? btn('back', 'ChevronLeft', parent.title + 'へ戻る') : ''}<h2>${title}</h2>${btn('close', 'X', '閉じる')}</div><div class="contents">${body}</div>`
   viewer?.suspend(true)
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) inMenu ? dialog.show() : dialog.showModal()
   else dialog.querySelector('button')?.focus({ preventScroll: true })
   dialog.scrollTop = 0
 }
-function openPage(title, body, large = false) {
-  push({ title, render: () => modal(title, typeof body === 'function' ? body() : body, large) })
+function pageFor(title, body, menu) {
+  return { title, menu, render: () => modal(title, typeof body === 'function' ? body() : body) }
+}
+function openPage(title, body, section = false) {
+  push(pageFor(title, body, section ? current()?.menu || 'skills' : null))
+}
+// Main tabs share one navigation level. Replace a previous tab instead of stacking visits.
+function openTab(menu, title, body) {
+  const page = pageFor(title, body, menu)
+  let index = depth()
+  const carryTray = current()?.type === 'shelf' && layers.at(-2)?.type === 'lesson'
+  if (carryTray) index--
+  if (layers[index - 1]?.type === 'lesson') index--
+  while (index > 0 && layers[index - 1].menu) index--
+  if (index === depth()) return push(page)
+  if (carryTray) layers[index++] = current()
+  layers[index] = page
+  const delta = index + 1 - depth()
+  if (delta) history.go(delta)
+  else display()
 }
 window.addEventListener('pageshow', (e) => {
   if (e.persisted && leaving) resume()
@@ -202,15 +236,27 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && current()?.type === 'fullscreen') history.back()
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !dialog.open && depth() && !document.fullscreenElement) history.back()
+  if (
+    e.key === 'Escape' &&
+    (!dialog.open || current()?.menu) &&
+    depth() &&
+    !document.fullscreenElement
+  ) {
+    e.preventDefault()
+    history.back()
+  }
 })
-function header() {
+function navigation() {
   set(
-    'header',
-    `<div class="brand"><svg viewBox="0 0 40 40" width="36" fill="none" stroke="currentColor" stroke-width="1.7"><g transform="translate(20 20)"><ellipse rx="18" ry="8" transform="rotate(-32)"/><ellipse rx="18" ry="8" transform="rotate(28)"/><ellipse rx="18" ry="8" transform="rotate(88)"/><circle r="2" fill="currentColor"/></g></svg>Skill Atlas</div>
- <nav>${btn('skills', 'Library', 'スキル', '', true)}${btn('atlas', 'BookOpen', '図鑑', '', true)}${btn('lab', 'FlaskConical', '実験室', 'active', true)}${btn('library', 'Notebook', 'ノート', '', true)}</nav>
- <div class="headtools">${btn('settings', 'Settings2', '設定', '', true)}</div>`,
+    'nav',
+    btn('skills', 'Library', 'スキル', '', true) +
+      btn('atlas', 'BookOpen', '図鑑', '', true) +
+      btn('lab', 'FlaskConical', '実験室', 'active', true) +
+      btn('library', 'Notebook', 'ノート', '', true) +
+      btn('settings', 'Settings2', '設定', '', true),
   )
+  $('[data-a=lab]').setAttribute('aria-current', 'page')
+  set('[data-a=shelf]', I('GalleryHorizontal', 18) + I('ChevronDown', 15))
 }
 function shelf() {
   if ($('.rail')) {
@@ -281,30 +327,29 @@ async function launch() {
     failure('実演を開始できません')
   }
 }
+function updateStar() {
+  const star = $('[data-a=star]')
+  if (!star) return
+  const selected = saved.stars.includes(s.id)
+  star.classList.toggle('active', selected)
+  star.setAttribute('aria-pressed', selected)
+  star.title = selected ? 'お気に入りから外す' : 'お気に入りに登録'
+  star.setAttribute('aria-label', star.title)
+}
 function stage() {
-  const starred = saved.stars.includes(s.id)
   set(
     '#caption',
     `<div class="meta"><b>${s.id}</b> ${item.category}</div><h1>${item.ja}</h1><div class="english">${item.en}</div>`,
   )
   const fs = has('fullscreen')
-  set(
-    '#stageTools',
-    btn('reset', 'RotateCcw', '初期化') +
-      btn('save', 'Save', 'ノートに保存') +
-      btn('copy', 'Copy', 'コピー') +
-      btn('star', 'Heart', starred ? 'お気に入りから外す' : 'お気に入りに登録', activeClass(starred)) +
-      btn('fs', fs ? 'Minimize' : 'Maximize', fs ? '全画面を終了' : '全画面表示') +
-      btn('shelf', 'GalleryHorizontal', 'モチーフ一覧', activeClass(has('shelf'))),
-  )
+  set('#stageTools', btn('reset', 'RotateCcw', '初期化'))
   $('[data-a=shelf]').setAttribute('aria-expanded', has('shelf'))
-  $('[data-a=shelf]').setAttribute('aria-controls', 'shelf')
-  $('[data-a=star]').setAttribute('aria-pressed', starred)
+  updateStar()
   $('#space').classList.toggle('plain', !s.pattern)
   paintBackground(s.values.bg)
   set(
     '#toolbar',
-    `${btn('orbit', 'Orbit', '自動回転', activeClass(s.orbit), true)}${btn('camera', 'Scan', '視点リセット', '', true)}${d.input ? btn('interact', 'Hand', '入力', activeClass(s.input), true) : ''}<i></i>${btn('minus', 'Minus', '縮小')}${btn('plus', 'Plus', '拡大')}`,
+    `${btn('orbit', 'Orbit', '自動回転', activeClass(s.orbit), true)}${btn('camera', 'Scan', '視点リセット', '', true)}<i></i>${btn('minus', 'Minus', '縮小')}${btn('plus', 'Plus', '拡大')}${btn('fs', fs ? 'Minimize' : 'Maximize', fs ? '全画面を終了' : '全画面表示')}`,
   )
   $('#stage').classList.toggle('still', quality === '静止見本')
   $('#stage').classList.toggle('timed', !!motion())
@@ -343,8 +388,11 @@ function field(p, random = false) {
  <input id="f-${k}" data-key="${k}" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" style="--pc:${((v - p.min) * 100) / (p.max - p.min)}%">
  <div class="limits"><span>${p.min}</span><span>${p.hint} · 初期 ${p.val}${p.unit}</span><span>${p.max}</span></div></div>`
 }
-function group(label, content, open = false) {
-  return `<details ${open ? 'open' : ''}><summary>${label}${I('ChevronDown', 16)}</summary>${content}</details>`
+function group(label, content) {
+  return `<details><summary>${label}${I('ChevronDown', 16)}</summary>${content}</details>`
+}
+function controls(label, content) {
+  return `<div class="controls"><h4>${label}</h4>${content}</div>`
 }
 function automation() {
   return (
@@ -390,16 +438,33 @@ function lessonText(v) {
    .join('')}
  ${isSkill ? '<p>関連スキル　' + esc(v.siblings) + '</p>' : '<p>第6工程版はAndroid実機で未検証です。</p>'}</article>`
 }
+// Keep controls clear of the floating tab only as they pass its corner.
+// No reserved row, and no per-frame layout reads while dragging a slider.
+let cornerObserver
+function avoidTray(scroll) {
+  cornerObserver?.disconnect()
+  cornerObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const near = entry.rootBounds && entry.boundingClientRect.bottom > entry.rootBounds.bottom
+        entry.target.classList.toggle('byTab', !!near)
+      }
+    },
+    // Include rows above the viewport so a jump from the end back to the
+    // start still crosses an observer threshold at the tray edge.
+    { root: scroll, rootMargin: scroll.scrollHeight + 'px 0px -44px', threshold: [0, 1] },
+  )
+  scroll
+    .querySelectorAll('.field,.toggle,.color,.swatches,.auto,#hex')
+    .forEach((el) => cornerObserver.observe(el))
+}
 function panel(keep = false) {
   const scroll = $('.scroll')?.scrollTop || 0
-  const opened = keep
-    ? [...document.querySelectorAll('aside details[open] summary')].map((e) => e.textContent)
-    : []
   const adjust =
     `<div class="row presets">${picker('プリセット', ['標準', ...Object.keys(d.presets)], preset, 'id="preset"')}${btn('dice', 'Dices', 'ランダム生成')}</div>` +
-    group(d.title, d.fields.map((p) => field(p, true)).join(''), true) +
+    controls(d.title, d.fields.map((p) => field(p, true)).join('')) +
     (d.mix
-      ? group(
+      ? controls(
           '材質と合成',
           d.mix
             .filter((p) => enabled(p, s.values))
@@ -407,20 +472,21 @@ function panel(keep = false) {
             .join(''),
         )
       : '') +
-    group(d.env.length > 1 ? '照明と背景' : '背景', d.env.map((p) => field(p)).join('') + background()) +
-    group('自動変化', automation())
+    controls(
+      d.env.length > 1 ? '照明と背景' : '背景',
+      d.env.map((p) => field(p)).join('') + background(),
+    ) +
+    controls('自動変化', automation())
   set(
     'aside',
     `<div class="scroll"><section aria-label="調整">${adjust}</section>
  <section><h3>${I('Layers')}構造</h3><p>${d.learn}</p>${d.inspect.map((p) => field(p)).join('')}${d.input ? btn('interact', 'Hand', d.input, activeClass(s.input) + ' wide', true) : ''}</section>
- <section><h3>${I('BookOpen')}解説</h3><p>指一本で回転、二本で拡大・縮小。${d.input ? '「入力」で教材に触れて実験できます。' : ''}</p>${d.note ? '<p class="notice">' + d.note + '</p>' : ''}${lessonText(item)}</section></div>`,
+ <section><h3>${I('BookOpen')}解説</h3><p>指一本で回転、二本で拡大・縮小。${d.input ? '「入力」で教材に触れて実験できます。' : ''}</p>${d.note ? '<p class="notice">' + d.note + '</p>' : ''}${lessonText(item)}</section>
+ <div class="endActions">${btn('save', 'Save', '保存', '', true)}${btn('copy', 'Copy', 'コピー', '', true)}${btn('star', 'Heart', 'お気に入り', '', true)}</div></div>`,
   )
-  if (keep) {
-    document
-      .querySelectorAll('aside details')
-      .forEach((e) => (e.open = opened.includes(e.querySelector('summary').textContent)))
-    $('.scroll').scrollTop = scroll
-  }
+  updateStar()
+  if (keep) $('.scroll').scrollTop = scroll
+  avoidTray($('.scroll'))
 }
 function paintBackground(color) {
   const space = $('#space')
@@ -513,7 +579,7 @@ const covers = [1, 38, 59, 80, 148, 155, 172, 204, 226, 244, 273, 282, 317, 349,
 const image = (id, thumb) =>
   `<img loading="lazy" alt="" src="${esc(thumb?.startsWith('data:image/webp;base64,') ? thumb : './thumbs/' + id + '.webp')}">`
 const result = (v) =>
-  `<button class="result" data-a="detail:${v.id}">${image(v.id)}<span>${v.ja}<small>${v.id}　${v.en}</small></span>${I('ChevronRight')}</button>`
+  `<button class="result" data-a="lesson:${v.id}">${image(v.id)}<span>${v.ja}<small>${v.id}　${v.en}</small></span>${I('ChevronRight')}</button>`
 function categories() {
   const entries = Object.values(items)
   return (
@@ -665,7 +731,7 @@ function switchStar(id) {
     { ...saved, stars: remove ? saved.stars.filter((x) => x !== id) : [...saved.stars, id] },
     remove ? 'お気に入りから外しました' : 'お気に入りに登録しました',
   )
-  stage()
+  updateStar()
 }
 document.addEventListener('click', async (e) => {
   const action = e.target.closest('[data-a]')?.dataset.a
@@ -675,6 +741,9 @@ document.addEventListener('click', async (e) => {
     if (['dice', 'reset', 'orbit', 'interact', 'play', 'camera', 'plus', 'minus'].includes(a))
       dirty = true
     switch (a) {
+      case 'lesson':
+        push({ type: 'lesson' })
+        return enter(k)
       case 'go':
         return enter(k)
       case 'prev':
@@ -722,25 +791,19 @@ document.addEventListener('click', async (e) => {
         return
       case 'atlas':
         await catalog()
-        return openPage('図鑑', categories, true)
+        return openTab(a, '図鑑', categories)
       case 'category': {
         const list = Object.values(items).filter((x) => x.group === k)
         return openPage(list[0].category, list.map(result).join(''), true)
       }
       case 'skills':
         await skillsCatalog()
-        return openPage('スキル', skillGroups, true)
+        return openTab(a, 'スキル', skillGroups)
       case 'group':
         return openPage(groups[k][0], skillRows(k), true)
       case 'detail': {
         await catalog()
         const v = items[k]
-        if (v.grade)
-          return openPage(
-            '登録情報',
-            textBtn('go:' + k, '実演を開く', 'primary wide') + lessonText(v),
-            true,
-          )
         await skillsCatalog()
         return openPage(v.ja, skillPage(v), true)
       }
@@ -759,18 +822,14 @@ document.addEventListener('click', async (e) => {
         )
       }
       case 'lab':
+        if (current()?.menu) return closeMenus()
         return $('.scroll').scrollTo(0, 0)
       case 'bg':
         return backgroundColor(k)
       case 'shelf':
       case 'fs': {
         const type = a === 'shelf' ? 'shelf' : 'fullscreen'
-        if (has(type)) {
-          if (current().type === type) return history.back()
-          // A shelf and fullscreen can be closed independently, including the older layer.
-          layers.reverse()
-          return history.back()
-        }
+        if (has(type)) return history.back()
         push({ type })
         if (a === 'fs') document.documentElement.requestFullscreen?.().catch(() => {})
         return
@@ -792,7 +851,7 @@ document.addEventListener('click', async (e) => {
         switchStar(k)
         return current().render()
       case 'settings':
-        return openPage('表示設定', settings)
+        return openTab(a, '表示設定', settings)
       case 'quality':
         if (viewer && quality !== '静止見本') s.camera = viewer.camera()
         quality = k
@@ -833,7 +892,7 @@ document.addEventListener('click', async (e) => {
       case 'library':
         await catalog()
         validateNote(saved)
-        return openPage('ノート', library, true)
+        return openTab(a, 'ノート', library)
       case 'save':
         return openPage(
           'ノートに保存',
@@ -1001,7 +1060,7 @@ async function init() {
   items = data.items
   more = data.more
   pilots = [...data.pilots, ...Object.keys(more)]
-  header()
+  navigation()
   const requested = location.hash.slice(1)
   enter(pilots.includes(requested) ? requested : 'V059')
 }

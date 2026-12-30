@@ -1,3 +1,4 @@
+const { mount, origin } = require('./build-fixture.cjs')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { chromium } = require('playwright')
@@ -46,11 +47,20 @@ async function check(page) {
       }
     }
   })
-  await page.goto('http://127.0.0.1:5191/#V001')
+  await mount(page)
+  await page.goto(origin + '/#V001')
   await ready('V001')
   assert.equal(await $('#shelf').isVisible(), false)
-  assert.equal(await $('#stageTools button').count(), 6)
-  assert.deepEqual(await $('header button').allTextContents(), [
+  const actions = (q) => $(q + ' button').evaluateAll((list) => list.map((b) => b.dataset.a))
+  assert.equal(await $('header,.brand,aside details,aside summary').count(), 0)
+  assert.deepEqual(await actions('#stageTools'), ['reset'])
+  assert.deepEqual(await actions('#toolbar'), ['orbit', 'camera', 'minus', 'plus', 'fs'])
+  assert.deepEqual(await actions('.scroll > :last-child'), ['save', 'copy', 'star'])
+  assert.equal(await $('#tray').evaluate((e) => e.offsetHeight), 0)
+  const selected = async (id) =>
+    assert.equal(await $('nav [aria-current=page]').getAttribute('data-a'), id)
+  await selected('lab')
+  assert.deepEqual(await $('nav button').allTextContents(), [
     'スキル',
     '図鑑',
     '実験室',
@@ -68,8 +78,20 @@ async function check(page) {
   assert.equal(manifest[2].name, 'スキル図鑑')
   assert.equal(manifest[2].display, 'standalone')
   assert.equal(manifest[2].icons.length, 3)
+  for (const icon of manifest[2].icons) {
+    assert.equal(
+      await page.evaluate(async (url) => {
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        return img.naturalWidth
+      }, icon.src),
+      parseInt(icon.sizes),
+    )
+  }
   const height = await $('.scroll').evaluate((e) => e.clientHeight)
   console.log('panel px', height)
+  await tap('shelf')
   await tap('atlas')
   await $('.cards img').first().waitFor()
   assert.equal(await $('.cards button').count(), 18)
@@ -80,7 +102,17 @@ async function check(page) {
   await page.waitForTimeout(350)
   await screen('atlas')
   await tap('category:K01')
-  await tap('detail:V001')
+  await selected('atlas')
+  await tap('lesson:V002')
+  await closed()
+  await ready('V002')
+  await selected('lab')
+  assert.equal(await $('aside article').count(), 1)
+  assert(!(await $('body').innerText()).includes('実演を開く'))
+  assert(await $('#shelf').isVisible())
+  await page.evaluate(() => history.back())
+  await $('#shelf').waitFor({ state: 'hidden' })
+  await selected('lab')
   await back('.result')
   await back('.cards')
   await page.evaluate(() => history.back())
@@ -91,7 +123,13 @@ async function check(page) {
   await screen('groups')
   await tap('group:1')
   await tap('detail:S60')
+  await selected('skills')
   await screen('skill')
+  await tap('lesson:V153')
+  await ready('V153')
+  await back('[data-a="skillCopy:S60"]')
+  assert((await $('dialog').evaluate((e) => e.scrollTop)) > 0)
+  assert.equal(await $('dialog details').count(), 1)
   await tap('skillCopy:S60')
   assert((await $('textarea').inputValue()).includes('threejs-materials/SKILL.md'))
   await back('dialog article')
@@ -99,6 +137,17 @@ async function check(page) {
   await back('.pairs')
   await close()
   console.log('navigation OK')
+  await tap('atlas')
+  await tap('category:K01')
+  await tap('lesson:V001')
+  await ready('V001')
+  await tap('settings')
+  await $('#perf').waitFor()
+  await selected('settings')
+  await tap('library')
+  await selected('library')
+  await tap('lab')
+  await closed()
   await tap('settings')
   assert.equal(await $('#perf').isChecked(), false)
   await screen('settings')
@@ -116,7 +165,7 @@ async function check(page) {
   assert.equal(await $('#preset').evaluate((e) => e.value), '薄い板')
   await tap('reset')
   await ready('V001')
-  await $('aside summary').filter({ hasText: '材質と合成' }).tap()
+
   await page.tap('[data-key=coat]')
   await tap('choose:1')
   await closed()
@@ -135,7 +184,7 @@ async function check(page) {
   await screen('shelf')
   await page.tap('[data-a="go:V001"]')
   await ready('V001')
-  await $('aside summary').filter({ hasText: '自動変化' }).tap()
+
   await $('[data-auto=width]').check()
   await page.tap('[data-track="width:mode"]')
   await tap('choose:2')
@@ -169,7 +218,12 @@ async function check(page) {
   await $('body.full').waitFor()
   await tap('fs')
   await $('body.full').waitFor({ state: 'detached' })
-  await $('aside summary').filter({ hasText: '背景' }).tap()
+
+  await tap('fs')
+  await $('body.full').waitFor()
+  await page.evaluate(() => history.back())
+  await $('body.full').waitFor({ state: 'detached' })
+  await tap('camera')
   await tap('bg:#d8d0c2')
   await $('#pattern').uncheck()
   await $('#hex').fill('#aabbcc')
@@ -187,6 +241,15 @@ async function check(page) {
   assert.equal(await page.evaluate(() => history.length), length)
   await tap('resume')
   assert.equal(await $('#hex').inputValue(), '#aabbcc')
+  await tap('copy')
+  await tap('copyout:tech')
+  await back('dialog [data-a="copyout:tech"]')
+  await page.evaluate(() => history.back())
+  await closed()
+  await tap('star')
+  assert.deepEqual((await read()).stars, ['V001'])
+  await tap('star')
+  assert.deepEqual((await read()).stars, [])
   await tap('star')
   await tap('save')
   await $('#name').fill('しおり <A>')
@@ -258,7 +321,7 @@ async function check(page) {
     await page.setViewportSize({ width, height })
     assert(
       await page.evaluate(() =>
-        ['header', '#stageTools', '#toolbar', 'aside .scroll'].every((s) => {
+        ['nav', '#stageTools', '#toolbar', 'aside .scroll'].every((s) => {
           const e = document.querySelector(s),
             r = e.getBoundingClientRect()
           return r.left >= 0 && r.right <= innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1
@@ -274,11 +337,6 @@ async function check(page) {
   console.log('viewport, mobile tests OK')
 }
 ;(async () => {
-  const { preview } = await import('vite')
-  const server = await preview({
-    build: { outDir: process.env.TEST_DIST || 'dist' },
-    preview: { host: '127.0.0.1', port: 5191, strictPort: true },
-  })
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
@@ -296,7 +354,6 @@ async function check(page) {
     throw e
   } finally {
     await browser.close()
-    server.httpServer.close()
   }
 })().catch((e) => {
   console.error(e)
