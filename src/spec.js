@@ -360,6 +360,8 @@ export function register(items) {
         d.note
     if (item.wave === 'W3')
       d.note = 'Three.js上で生成した工程模型です。Blenderの実行やファイルの変換は行いません。' + d.note
+    if (i === 278) d.input = 'タップで草を倒す'
+    if ([147, 211, 212, 276, 277, 278].includes(i)) d.time = true
     if (i === 178) d.fields[1].label = '右の球の粗さ'
     if (
       [421, 422, 423, 128, 132, 133, 163, 66, 379, 381, 382, 383, 384, 56, 206, 426, 427, 430].includes(

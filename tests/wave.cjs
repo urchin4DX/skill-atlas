@@ -85,6 +85,16 @@ module.exports = async function (p, errors, base) {
       if (el('#status').textContent) throw Error(id + ' failed')
       return { img, info, diff }
     }, id)
+    if (['V417', 'V418', 'V425', 'V278'].includes(id)) {
+      const button = p.locator('#toolbar [data-a=interact]')
+      await button.evaluate((el) => el.click())
+      const pos = await p.locator('#space canvas').boundingBox()
+      await p.touchscreen.tap(pos.x + pos.width / 2, pos.y + pos.height * 0.68)
+      await p.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      )
+      await button.evaluate((el) => el.click())
+    }
     if (process.env.THUMBS)
       writeFileSync('public/thumbs/' + id + '.webp', Buffer.from(result.img.split(',')[1], 'base64'))
     console.log(id, result.img.length, result.diff ? 'changed' : 'check slider', result.info)
