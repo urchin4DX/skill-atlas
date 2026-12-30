@@ -1,0 +1,114 @@
+const { writeFileSync } = require('node:fs')
+const assert = require('node:assert/strict')
+module.exports = async function (p, errors, base) {
+  const ids = Object.values(require('../dist/data/atlas.json'))
+    .filter((x) => x.wave === process.env.WAVE)
+    .map((x) => x.id)
+  assert(ids.length > 0)
+  await p.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, options) {
+      return original.call(
+        this,
+        kind,
+        kind === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options,
+      )
+    }
+  })
+  if (process.env.THUMBS)
+    await p.route('**/thumbs/*.webp', (r) =>
+      r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
+    )
+  await p.goto(base + '/#V001')
+  await p.waitForSelector('canvas')
+  await p.addStyleTag({
+    content:
+      '#space{width:260px!important;height:212px!important;} .rail{scroll-behavior:auto!important}',
+  })
+  const start = Date.now()
+  for (const id of ids) {
+    const result = await p.evaluate(async (id) => {
+      const el = (q) => document.querySelector(q)
+      const click = (k) => el('[data-a="' + k + '"]').click()
+      const wait = () =>
+        new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+      async function ready() {
+        for (let j = 0; j < 100; j++) {
+          if (el('.meta b')?.textContent === id && !el('#status').textContent) {
+            await wait()
+            return
+          }
+          await wait()
+        }
+        throw Error(id + ' ' + el('#status').textContent)
+      }
+      click('go:' + id)
+      await ready()
+      const c = document.createElement('canvas'),
+        g = c.getContext('2d', { willReadFrequently: true })
+      c.width = 260
+      c.height = 212
+      const snapshot = () => {
+        g.fillStyle = '#111625'
+        g.fillRect(0, 0, 260, 212)
+        g.drawImage(el('#space canvas'), 0, 0, 260, 212)
+        return c.toDataURL('image/webp', 0.89)
+      }
+      const img = snapshot(),
+        info = el('#readout').textContent
+      const f = el('[data-key=a]')
+      f.value = 23
+      for (const k of ['input', 'change']) f.dispatchEvent(new Event(k, { bubbles: true }))
+      await wait()
+      const diff = snapshot() !== img
+      const output = async (k) => {
+        click('copy')
+        click('copyout:' + k)
+        await wait()
+        const value = el('textarea').value
+        click('close')
+        return value
+      }
+      const data = JSON.parse(await output('json'))
+      if (data.id !== id || data.values.a !== 23 || !data.conditions.includes('game-production-skills'))
+        throw Error(id + ' export')
+      click('tab:構造')
+      el('[data-key=guide]').click()
+      await wait()
+      click('tab:解説')
+      if (!el('aside article').innerText.includes(id)) throw Error(id + ' info')
+      if (el('#status').textContent) throw Error(id + ' failed')
+      return { img, info, diff }
+    }, id)
+    if (process.env.THUMBS)
+      writeFileSync('public/thumbs/' + id + '.webp', Buffer.from(result.img.split(',')[1], 'base64'))
+    console.log(id, result.img.length, result.diff ? 'changed' : 'check slider', result.info)
+    assert(result.img.length > 560, id + ' blank?')
+    assert.deepEqual(errors, [])
+  }
+  const click = (k) =>
+    p
+      .locator('[data-a="' + k + '"]')
+      .first()
+      .evaluate((e) => e.click())
+  for (const k of ['tech', 'prompt']) {
+    await click('copy')
+    await click('copyout:' + k)
+    assert((await p.locator('textarea').inputValue()).includes(ids.at(-1)))
+    await click('close')
+  }
+  await click('save')
+  await p.locator('#name').fill('試験')
+  await click('new')
+  await p.reload()
+  await p.waitForSelector('canvas')
+  await click('library')
+  await click('work:0')
+  await p.waitForFunction(() => document.querySelector('[data-key=a]')?.value === '23')
+  assert.equal(await p.locator('.meta b').innerText(), ids.at(-1))
+  await click('go:V059')
+  await p.waitForSelector('[data-key=rings]', { state: 'attached' })
+  await p.waitForFunction(() => !document.querySelector('#status').textContent)
+  assert.deepEqual(errors, [])
+  console.log(process.env.WAVE, ids.length, 'passed', Date.now() - start, 'ms')
+}

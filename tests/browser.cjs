@@ -11,6 +11,7 @@ async function run(p) {
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 400))
   })
+  if (process.env.WAVE) return require('./wave.cjs')(p, errors, base)
   await p.goto(base)
   const click = (k) =>
     p
@@ -107,6 +108,7 @@ async function run(p) {
     await p.reload()
     await draw()
     await click('library')
+    await p.waitForSelector('dialog .work')
     assert.equal(await p.locator('dialog .relation').count(), 1)
     await click('work:0')
     await draw()
@@ -115,6 +117,7 @@ async function run(p) {
     await p.locator('#name').fill('変更')
     await click('overwrite')
     await click('library')
+    await p.waitForSelector('dialog .work')
     await click('duplicate:0')
     await click('delete:0')
     await click('remove:0')

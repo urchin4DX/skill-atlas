@@ -1,5 +1,5 @@
 import { icon as I } from './icons'
-import defs from './spec'
+import defs, { register } from './spec'
 import { initial, restore, pack, enabled, randomize, modes } from './state'
 const $ = (q) => document.querySelector(q)
 const esc = (x) => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
@@ -15,6 +15,7 @@ const read = async (path) => {
   return res.json()
 }
 const dialog = $('dialog')
+let more = {}
 let items,
   pilots,
   full = false,
@@ -81,10 +82,19 @@ function header() {
   )
 }
 function shelf() {
+  if ($('.rail')) {
+    $('.thumb.active')?.classList.remove('active')
+    const thumb = $('.thumb[data-a="go:' + s.id + '"]')
+    thumb.classList.add('active')
+    $('.railhead span').innerHTML =
+      String(pilots.indexOf(s.id) + 1).padStart(2, '0') + ' <i>/</i> ' + pilots.length
+    $('.rail').scrollLeft = thumb.offsetLeft - ($('.rail').offsetWidth - thumb.offsetWidth) / 2
+    return
+  }
   set(
     '#shelf',
-    `<div class="railhead"><strong>教材一覧</strong><span>${String(pilots.indexOf(s.id) + 1).padStart(2, '0')} <i>/</i> 12</span><div class="push"></div>${btn('prev', 'ChevronLeft', '前の教材')}${btn('next', 'ChevronRight', '次の教材')}</div>
- <div class="rail">${pilots.map((id) => `<button class="thumb ${activeClass(id === s.id)}" data-a="go:${id}" title="${items[id].ja}"><img src="./thumbs/${id}.webp" alt=""><span>${items[id].ja}</span></button>`).join('')}</div>`,
+    `<div class="railhead"><strong>教材一覧</strong><span>${String(pilots.indexOf(s.id) + 1).padStart(2, '0')} <i>/</i> ${pilots.length}</span><div class="push"></div>${btn('prev', 'ChevronLeft', '前の教材')}${btn('next', 'ChevronRight', '次の教材')}</div>
+ <div class="rail">${pilots.map((id) => `<button class="thumb ${activeClass(id === s.id)}" data-a="go:${id}" title="${more[id] || items[id].ja}"><img loading="lazy" src="./thumbs/${id}.webp" alt=""><span>${more[id] || items[id].ja}</span></button>`).join('')}</div>`,
   )
   const el = $('.thumb.active'),
     rail = $('.rail')
@@ -229,7 +239,7 @@ function lessonText(v) {
  <h4>${isSkill ? '道具と条件' : '再現区分 ' + v.grade + ' ・ ' + { A: '既存例', B: '新規実装', C: '組み合わせ', D: '追加要件' }[v.grade]}</h4>
  <p>${esc(v.needs)}${v.android ? '<br>' + v.android : ''}</p>
  <h4>${isSkill ? '対応する表現' : '関連スキル'}</h4>
- ${v.related.map((k) => textBtn('detail:' + k, k + '　' + items[k].ja, 'relation')).join('') || '直接対応なし'}
+ ${v.related.map((k) => textBtn('detail:' + k, k + '　' + (more[k] || items[k].ja), 'relation')).join('') || '直接対応なし'}
  <h4>参照元</h4><small>game-production-skills</small>${v.path
    .split(' / ')
    .map(
@@ -314,7 +324,8 @@ function setState(next) {
   preset = '標準'
   change(true)
 }
-function enter(id, custom = null, edit = -1) {
+async function enter(id, custom = null, edit = -1) {
+  if (!defs[id]) await catalog()
   dialog.close()
   editing = edit
   locks.clear()
@@ -335,6 +346,7 @@ function enter(id, custom = null, edit = -1) {
 async function catalog() {
   if (!full) {
     items = await read('atlas')
+    register(items)
     full = true
   }
 }
@@ -379,7 +391,7 @@ function list() {
       results
         .map(
           (v) =>
-            `<button class="result" data-a="${defs[v.id] ? 'go' : 'detail'}:${v.id}">${defs[v.id] ? `<img src="./thumbs/${v.id}.webp" alt="">` : I(v.grade ? 'Box' : 'BookOpen')}<span>${v.id}　${v.ja}<small>${v.en} · ${defs[v.id] ? '実演あり' : v.grade ? '調査票' : 'スキル解説'}</small></span>${I('ChevronRight')}</button>`,
+            `<button class="result" data-a="${defs[v.id] ? 'go' : 'detail'}:${v.id}">${defs[v.id] ? `<img loading="lazy" src="./thumbs/${v.id}.webp" alt="">` : I(v.grade ? 'Box' : 'BookOpen')}<span>${v.id}　${v.ja}<small>${v.en} · ${defs[v.id] ? '実演あり' : v.grade ? '調査票' : 'スキル解説'}</small></span>${I('ChevronRight')}</button>`,
         )
         .join(''),
   )
@@ -409,8 +421,8 @@ async function atlas() {
 function library() {
   modal(
     'マイコレクション',
-    `<h3>お気に入り</h3>${saved.stars.map((k) => textBtn('go:' + k, k + ' ' + items[k].ja, 'relation')).join('') || '<p>展示のしおりを押して登録できます。</p>'}
- <h3>保存した表現</h3>${saved.works.map(({ name, data }, i) => `<div class="row work"><button data-a="work:${i}">${esc(name)}<small>${data.id}　${items[data.id]?.ja || '未対応'}</small></button>${btn('duplicate:' + i, 'Copy', '複製')}${btn('delete:' + i, 'Trash2', '削除')}</div>`).join('') || '<p>「保存」から名前を付けて残せます。</p>'}
+    `<h3>お気に入り</h3>${saved.stars.map((k) => textBtn('go:' + k, k + ' ' + (more[k] || items[k].ja), 'relation')).join('') || '<p>展示のしおりを押して登録できます。</p>'}
+ <h3>保存した表現</h3>${saved.works.map(({ name, data }, i) => `<div class="row work"><button data-a="work:${i}">${esc(name)}<small>${data.id}　${more[data.id] || items[data.id]?.ja || '未対応'}</small></button>${btn('duplicate:' + i, 'Copy', '複製')}${btn('delete:' + i, 'Trash2', '削除')}</div>`).join('') || '<p>「保存」から名前を付けて残せます。</p>'}
  ${btn('import', 'ClipboardPaste', '設定を読み込む', 'wide', true)}<p>この端末のブラウザに保存します。消去や移行の前に設定をコピーしてください。</p>`,
   )
 }
@@ -480,7 +492,9 @@ document.addEventListener('click', async (e) => {
         return enter(k)
       case 'prev':
       case 'next':
-        return enter(pilots[(pilots.indexOf(s.id) + (a === 'next' ? 1 : 11)) % 12])
+        return enter(
+          pilots[(pilots.indexOf(s.id) + (a === 'next' ? 1 : pilots.length - 1)) % pilots.length],
+        )
       case 'close':
         return dialog.close()
       case 'atlas':
@@ -612,6 +626,7 @@ document.addEventListener('click', async (e) => {
         return dialog.close()
       }
       case 'work': {
+        await catalog()
         const state = restore(saved.works[k].data)
         return enter(state.id, state, +k)
       }
@@ -649,6 +664,7 @@ document.addEventListener('click', async (e) => {
             textBtn('parse', '読み込む', 'primary wide'),
         )
       case 'parse': {
+        await catalog()
         const state = restore(JSON.parse($('textarea').value))
         return enter(state.id, state)
       }
@@ -740,7 +756,8 @@ document.addEventListener('change', (e) => {
 async function init() {
   const data = await read('pilots')
   items = data.items
-  pilots = data.pilots
+  more = data.more
+  pilots = [...data.pilots, ...Object.keys(more)]
   header()
   const requested = location.hash.slice(1)
   enter(pilots.includes(requested) ? requested : 'V059')

@@ -283,3 +283,66 @@ for (const [id, d] of Object.entries(defs)) {
   d.defaults = Object.fromEntries(d.all.map((p) => [p.key, p.val]))
 }
 export default defs
+
+export function register(items) {
+  for (const item of Object.values(items)) {
+    if (!item.wave || defs[item.id]) continue
+    const id = item.id,
+      i = Number(id.slice(1))
+    const labels =
+      {
+        3: '始角・掃引角・極からの角度',
+        4: '横分割・縦分割',
+        7: '辺数・上面径',
+        11: '横の巻数・縦の巻数・管径',
+        22: '分割',
+        23: '粒径',
+        69: '投影方向・回転',
+        406: '視点・左右の比率',
+        417: '指位置・判定幅',
+        419: '仰角・距離',
+        422: '視線の曲がり・移動速',
+        424: '軸・変形量',
+      }[i]?.split('・') || item.vary.split('・')
+    const field = (key, j, value) =>
+      n(
+        key,
+        labels[j] || '変化量',
+        value,
+        0,
+        100,
+        1,
+        j ? '右へ動かして差を比べる' : '小さい設定から大きい設定へ',
+        '%',
+      )
+    const view = i >= 404 && i <= 433
+    const d = {
+      id,
+      wave: item.wave,
+      topic: item.ja,
+      title: item.ja,
+      fields: [
+        field('a', 0, 52),
+        ...(labels.length > 1 ? [field('b', 1, i >= 12 && i <= 15 ? 0 : 58)] : []),
+        ...(labels.length > 2 ? [field('c', 2, 65)] : []),
+        body(),
+        color('accent', '補助色', '#fcad69', '輪郭や比較対象の色'),
+      ],
+      inspect: [flag('guide', '構造・補助線'), flag('wire', 'ワイヤーフレーム'), axis],
+      env: common,
+      presets: { 小さな変化: { a: 18 }, 大きな変化: { a: 84 } },
+      learn: item.summary + '。' + item.guide,
+      note:
+        '値は教材内の相対量です。' +
+        (view ? '観察用カメラから見た操作・投影の模型です。' : '') +
+        (item.grade === 'D' ? '外部要件を省いた縮小モデルです。' : '') +
+        item.android,
+    }
+    if (i === 25 || i === 26) d.inspect[0].label = '個別の描画に切替（性能情報で比較）'
+    if ([421, 422, 423].includes(i)) d.time = true
+    if ([417, 418, 425].includes(i)) d.input = '画面上で対象を選ぶ・動かす'
+    d.all = [...d.fields, ...d.env, ...d.inspect]
+    d.defaults = Object.fromEntries(d.all.map((p) => [p.key, p.val]))
+    defs[id] = d
+  }
+}

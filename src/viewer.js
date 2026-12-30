@@ -19,7 +19,7 @@ const mode = (id) =>
     V360: 'sparks',
     V385: 'cloth',
     V377: 'morph',
-  })[id]
+  })[id] || defs[id]?.wave
 export const home = (id) =>
   ({
     V001: [3.8, 2.7, 5.2],
@@ -243,7 +243,7 @@ export function viewer(host, report, failure) {
     group = new T.Group()
     scene.add(group)
     if (s.values.metal !== undefined) scene.environment = env = studio()
-    lesson = module.default(group)
+    lesson = module.default(group, Number(s.id.slice(1)))
     if (overlay) extra = overlay.default(group, true)
     wake()
   }

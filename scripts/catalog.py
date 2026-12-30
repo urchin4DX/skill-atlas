@@ -34,6 +34,14 @@ for s in skills:
 assert len(items)==550 and pairs=={(v,s[0]) for s in skills for v in s[7].split()}
 aux='V002 V010 V011 V085 V106 V107 V143 V146 V277 V280 V283 V290 V313 V319'.split()
 subset = list(dict.fromkeys(pilots+aux+[s for k in pilots+aux for s in items[k]['related']]))
-write('pilots',dict(pilots=pilots,items={k:items[k] for k in subset}))
-write('atlas',items)
 print('550 entries / 537 pairs / 18 categories / 12 pilots')
+
+# Gate publication on the lesson plan. The 12 pilot IDs keep their original modules.
+waves=sorted(int(f.stem[1:]) for f in Path('src/lessons').glob('W[1-8].js'))
+assert waves==list(range(1,len(waves)+1))
+new=[r for r in lessons if int(r[6][1]) in waves and r[7]!='P']
+for r in new:
+    items[r[0]].update(wave=r[6],guide='。'.join(r[12:14]+[r[16]]),level=r[8])
+write('atlas',items)
+write('pilots',dict(pilots=pilots,items={k:items[k] for k in subset},more={r[0]:r[1] for r in new}))
+print('Published lessons',len(new)+len(pilots))

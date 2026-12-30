@@ -1,14 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import defs from '../src/spec.js'
+import defs, { register } from '../src/spec.js'
 import { initial, restore, active, pack, randomize, modes } from '../src/state.js'
 import { section } from '../src/section.js'
-const { pilots, items } = JSON.parse(readFileSync('public/data/pilots.json'))
+const { pilots, more } = JSON.parse(readFileSync('public/data/pilots.json'))
+const items = JSON.parse(readFileSync('public/data/atlas.json'))
+register(items)
 test('registered IDs, skill sources, composition and JSON round trip', () => {
   assert.equal(pilots.length, 12)
-  assert.deepEqual(Object.keys(defs).sort(), pilots.slice().sort())
-  for (const id of pilots) {
+  assert.deepEqual(Object.keys(defs).sort(), [...pilots, ...Object.keys(more)].sort())
+  for (const id of [...pilots, ...Object.keys(more)]) {
     const d = defs[id],
       s = initial(id)
     assert.equal(new Set(d.all.map((p) => p.key)).size, d.all.length)
@@ -27,7 +29,7 @@ test('registered IDs, skill sources, composition and JSON round trip', () => {
 })
 test('only permitted settings, types and ranges', () => {
   for (const change of [
-    { id: 'V428' },
+    { id: 'V999' },
     { version: 2 },
     { camera: [0, 0, 0] },
     { auto: { rings: {} } },
