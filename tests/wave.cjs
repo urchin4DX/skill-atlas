@@ -90,7 +90,7 @@ module.exports = async function (p, errors, base) {
       if (el('#status').textContent) throw Error(id + ' failed')
       return { img, info, diff }
     }, id)
-    if (['V417', 'V418', 'V425', 'V278'].includes(id)) {
+    if (['V417', 'V418', 'V425', 'V278', 'V290', 'V331'].includes(id)) {
       const button = p.locator('#toolbar [data-a=interact]')
       await button.evaluate((el) => el.click())
       const pos = await p.locator('#space canvas').boundingBox()
