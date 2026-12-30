@@ -1,3 +1,5 @@
+> 第3工程では[変更仕様](stage3.md)を優先します。以下は第2工程承認時の設計記録です。
+
 # 全件の教材割当
 
 [概要](README.md) ／ [制作順と検収](production.md) ／ [全列付きCSV](lessons.csv) ／ [82件のページ別方針](skill-pages.csv)

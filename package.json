@@ -1,0 +1,38 @@
+{
+  "name": "skill-atlas",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "dev": "python3 scripts/catalog.py && vite",
+    "build": "python3 scripts/catalog.py && vite build --base=./",
+    "preview": "vite preview",
+    "test": "python3 scripts/catalog.py && node tests/core.test.js",
+    "browser": "node tests/browser.cjs",
+    "performance": "node tests/performance.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/urchin4DX/skill-atlas.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/urchin4DX/skill-atlas/issues"
+  },
+  "homepage": "https://github.com/urchin4DX/skill-atlas#readme",
+  "dependencies": {
+    "lucide": "0.468.0",
+    "three": "0.180.0",
+    "vite": "7.3.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.56.1",
+    "prettier": "3.6.2"
+  }
+}
