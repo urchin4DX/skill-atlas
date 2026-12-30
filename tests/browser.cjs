@@ -133,9 +133,9 @@ async function run(p) {
     await p.waitForSelector('.result')
     assert.equal(await p.locator('.result').count(), 550)
     await input('#query', '多重鏡空間')
-    await click('detail:V428')
-    assert((await p.locator('dialog').innerText()).includes('V428'))
-    await click('close')
+    await click('go:V428')
+    await draw()
+    assert.equal(await p.locator('.meta b').innerText(), 'V428')
     console.log(
       'collection, lock, undo/redo, A/B, automation, composition, 3 exports, restore, search OK',
     )

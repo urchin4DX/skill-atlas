@@ -354,10 +354,19 @@ export function register(items) {
         item.android,
     }
     if (i === 25 || i === 26) d.inspect[0].label = '個別の描画に切替（性能情報で比較）'
+    if (item.wave === 'W4' && i >= 74 && i <= 100)
+      d.note =
+        '距離場を格子で標本化し、境界を三角形で抽出します。構造で片側を取り除きます。細い部位には格子の誤差が出ます。' +
+        d.note
     if (item.wave === 'W3')
       d.note = 'Three.js上で生成した工程模型です。Blenderの実行やファイルの変換は行いません。' + d.note
     if (i === 178) d.fields[1].label = '右の球の粗さ'
-    if ([421, 422, 423, 128, 132, 133, 163, 66, 379, 381, 382, 383, 384].includes(i)) d.time = true
+    if (
+      [421, 422, 423, 128, 132, 133, 163, 66, 379, 381, 382, 383, 384, 56, 206, 426, 427, 430].includes(
+        i,
+      )
+    )
+      d.time = true
     if ([417, 418, 425].includes(i)) d.input = '画面上で対象を選ぶ・動かす'
     d.all = [...d.fields, ...d.env, ...d.inspect]
     d.defaults = Object.fromEntries(d.all.map((p) => [p.key, p.val]))
