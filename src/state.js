@@ -152,7 +152,7 @@ export function describe(s, items) {
               '（' +
               a.en +
               '）\n参照元　game-production-skills/' +
-              a.path.split(' / ')[0]
+              a.path.split(' / ').join('\n参照元　game-production-skills/')
             )
           }),
           '技術資料　game-production-skills/' + v.path + ' L' + v.line,
@@ -164,7 +164,21 @@ export function describe(s, items) {
           .join('\n')
       })
       .join('\n\n') +
-    '\nAndroid実機は未検証。元資料の再現区分と本教材の実装範囲は別です。'
+    '\n' +
+    (defs[s.id].wave
+      ? '教材の計算と制約　urchin4DX/skill-atlas の src/lessons/' +
+        defs[s.id].wave +
+        '.js と docs/stage5/' +
+        defs[s.id].wave +
+        '.md を参照。縮小模型や近似を含みます。'
+      : '先行教材の第4工程版はAndroid実機確認済み。') +
+    '第5工程版のAndroid実機は未検証。元資料の再現区分と本教材の実装範囲は別です。\n現在の設定（形式 ' +
+    s.version +
+    '）\n' +
+    defs[s.id].all
+      .filter((p) => enabled(p, s.values))
+      .map((p) => p.label + ' (' + p.key + ') ' + s.values[p.key] + (p.unit || ''))
+      .join('\n')
   )
 }
 export function pack(s, items) {
@@ -172,6 +186,12 @@ export function pack(s, items) {
     ...s,
     techniques: techniques(s),
     effective: active(s),
+    parameters: Object.fromEntries(
+      defs[s.id].all.map((p) => [
+        p.key,
+        { label: p.label, unit: p.unit, initial: p.val, min: p.min, max: p.max },
+      ]),
+    ),
     conditions: describe(s, items),
     interaction: defs[s.id].input || '視点のみ',
   }

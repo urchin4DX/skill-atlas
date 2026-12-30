@@ -369,6 +369,13 @@ export function register(items) {
       ].includes(i)
       if (i === 331 || i === 290) d.input = i === 290 ? 'タップで波紋' : '指で霜を拭く'
     }
+    if (item.wave === 'W8') {
+      d.time = ![99, 157, 180, 181, 337, 338, 344, 350, 352, 353, 355, 447, 448, 468].includes(i)
+      if ([362, 363, 386, 387].includes(i)) d.live = true
+      if ([386, 387, 389].includes(i))
+        d.input = i === 386 ? '指でなでる' : i === 387 ? '引いて裂く' : 'タップで弾ませる'
+      d.note = '縮小した実験模型です。手の軌跡や計算履歴は保存されません。' + d.note
+    }
     if (item.wave === 'W6') {
       d.time = i <= 416 || [440, 441, 445, 449, 458, 459, 460, 461, 463, 465].includes(i)
       if (i >= 435) {

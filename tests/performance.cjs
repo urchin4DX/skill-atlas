@@ -18,10 +18,13 @@ async function measure(page) {
   for (const quality of ['標準', '軽量']) {
     await action('settings')
     await page.selectOption('#quality', { label: quality })
-    for (const id of process.env.CLOUD_ONLY
-      ? ['V317']
-      : ['V273', 'V282', 'V317', 'V360', 'V385', 'V377']) {
+    for (const id of process.env.STAGE5
+      ? ['V278', 'V297', 'V362', 'V368']
+      : process.env.CLOUD_ONLY
+        ? ['V317']
+        : ['V273', 'V282', 'V317', 'V360', 'V385', 'V377']) {
       await action('go:' + id)
+      await page.waitForFunction((k) => document.querySelector('.meta b').textContent === k, id)
       await page.waitForFunction(() => document.querySelector('#readout').textContent.includes('draws'))
       await page.waitForTimeout(850)
       const result = await page.evaluate(async () => {

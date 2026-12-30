@@ -247,7 +247,7 @@ function lessonText(v) {
        `<a target="_blank" rel="noopener" href="${v.url || 'https://github.com/urchin4DX/game-production-skills/blob/cefd27c6b57d3d2ced83a9882031103e88ce2704/' + path}">${esc(path)}${v.line ? ' L' + v.line : ''}</a>`,
    )
    .join('')}
- ${isSkill ? '<p>関連スキル　' + esc(v.siblings) + '</p>' : '<p>Android実機は未検証です。</p>'}</article>`
+ ${isSkill ? '<p>関連スキル　' + esc(v.siblings) + '</p>' : '<p>第5工程版はAndroid実機で未検証です。</p>'}</article>`
 }
 function panel(keep = false) {
   const scroll = $('.scroll')?.scrollTop || 0

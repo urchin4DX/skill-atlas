@@ -1,7 +1,9 @@
 # Skill Atlas ｜ スキル図鑑
 
-日本語で原理を読み、立体と光を動かして自分の作品に持ち帰るための図鑑です。全550件の登録情報と12件の実演を収録しています。
+日本語で原理を読み、立体と光を動かして自分の作品に持ち帰るための図鑑です。全550件の登録情報と468件の操作教材を収録しています。
 
+- [正式版を開く](https://skill-atlas-urchin4dx.pleasantcurl64.chatgpt.site)
+- [第5工程の全教材・試験記録と改善候補](docs/stage5/README.md)
 - [第3工程の実装・試験報告](docs/stage3/README.md)
 - [現行の変更仕様](docs/design/stage3.md)
 - [第2工程の設計資料](docs/design/README.md)
@@ -9,7 +11,7 @@
 
 ## 起動と検証
 
-Node.js 24、npm、Python 3で確認。依存の復元には npm ci、開発用の起動には npm run dev を使用します。URL末尾に #V153 など先行12件のIDを付けると、その教材を最初に開けます。URL指定がないときはV059から始まります。
+Node.js 24、npm、Python 3で確認。依存の復元には npm ci、開発用の起動には npm run dev を使用します。URL末尾に #V153 など登録した表現IDを付けると、その教材を最初に開けます。URL指定がないときはV059から始まります。
 
 |コマンド|内容|
 |---|---|

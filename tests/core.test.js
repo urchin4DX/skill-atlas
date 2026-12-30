@@ -18,6 +18,7 @@ test('registered IDs, skill sources, composition and JSON round trip', () => {
       s.values = { ...d.defaults, ...preset }
       const data = pack(s, items)
       assert.ok(data.conditions.includes(items[id].en))
+      for (const p of d.all) assert.equal(data.parameters[p.key].label, p.label)
       for (const k of items[id].related) assert.ok(data.conditions.includes(items[k].en))
       assert.deepEqual(restore(JSON.parse(JSON.stringify(data))), s)
     }
